@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drive RAG — Desk Archive</title>
+  <style>
+    :root {
+      --wood-dark: #221711;
+      --wood-mid: #332218;
+      --leather-dark: #2a211b;
+      --leather-mid: #382c24;
+      --leather-light: #47382e;
+      --brass-light: #f0d58c;
+      --brass-mid: #c59b43;
+      --brass-dark: #7a5a1e;
+      --metal-top: #e8e6e1;
+      --metal-mid: #cbc7be;
+      --metal-bot: #9d988e;
+      --paper-cream: #fbf6e8;
+      --paper-warm: #f2e8cf;
+      --paper-edge: #d8ccb0;
+      --manila-top: #f2d99d;
+      --manila-bot: #dec07c;
+      --ink-dark: #231d18;
+      --ink-muted: #65594c;
+      --ink-red: #9c3b32;
+      --led-green: #4ade80;
+      --led-amber: #fbbf24;
+      --led-red: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink-dark);
+      font-family: "Georgia", "Iowan Old Style", "Palatino Linotype", serif;
+      background-color: var(--wood-dark);
+      background-image:
+        radial-gradient(ellipse at 50% 0%, rgba(168, 118, 72, 0.22), transparent 65%),
+        repeating-linear-gradient(
+          90deg,
+          rgba(0, 0, 0, 0.14) 0px,
+          rgba(0, 0, 0, 0.14) 2px,
+          rgba(255, 255, 255, 0.02) 2px,
+          rgba(255, 255, 255, 0.02) 7px,
+          rgba(0, 0, 0, 0.08) 7px,
+          rgba(0, 0, 0, 0.08) 14px
+        ),
+        linear-gradient(180deg, #2e1f16 0%, #1b120d 100%);
+      padding: 24px 16px 40px;
+    }
+
+    .ui-sans {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .mono {
+      font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+    }
+
+    .desk-wrapper {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    /* Stitched leather console / binder */
+    .leather-console {
+      position: relative;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(255, 232, 198, 0.07), transparent 55%),
+        linear-gradient(180deg, var(--leather-light) 0%, var(--leather-mid) 30%, var(--leather-dark) 100%);
+      border-radius: 16px;
+      padding: 20px;
+      border: 1px solid #17110d;
+      box-shadow:
+        0 24px 48px rgba(0, 0, 0, 0.65),
+        0 4px 12px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 240, 215, 0.18),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.55);
+    }
+
+    .leather-console::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border-radius: 11px;
+      border: 1.5px dashed rgba(226, 189, 128, 0.25);
+      pointer-events: none;
+    }
+
+    /* Corner brass rivets */
+    .rivet {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, var(--brass-light), var(--brass-mid) 55%, var(--brass-dark) 100%);
+      box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.8),
+        inset 0 1px 1px rgba(255, 255, 255, 0.55);
+      z-index: 2;
+    }
+    .rivet.tl { top: 14px; left: 14px; }
+    .rivet.tr { top: 14px; right: 14px; }
+    .rivet.bl { bottom: 14px; left: 14px; }
+    .rivet.br { bottom: 14px; right: 14px; }
+
+    /* Top brushed-metal control bar */
+    .control-bar {
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 18px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #4b3d33 0%, #31261f 100%);
+      border: 1px solid #1b1410;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 244, 224, 0.14),
+        inset 0 -2px 5px rgba(0, 0, 0, 0.45),
+        0 2px 6px rgba(0, 0, 0, 0.35);
+      margin-bottom: 18px;
+    }
+
+    .brand-plate {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brass-plaque {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 7px;
+      background: linear-gradient(180deg, #f3dc98 0%, #cf9f43 52%, #a87b27 100%);
+      border: 1px solid #5c4010;
+      box-shadow:
+        0 2px 5px rgba(0, 0, 0, 0.5),
+        inset 0 1px 0 rgba(255, 255, 255, 0.65),
+        inset 0 -1px 0 rgba(88, 59, 10, 0.55);
+      color: #2b1d07;
+      text-shadow: 0 1px 0 rgba(255, 244, 200, 0.55);
+    }
+
+    .brass-plaque h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .led-housing {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 11px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, #1b1512, #2b221d);
+      border: 1px solid #120d0a;
+      box-shadow:
+        inset 0 2px 4px rgba(0, 0, 0, 0.8),
+        0 1px 0 rgba(255, 255, 255, 0.08);
+      color: #e6dac6;
+      font-size: 0.78rem;
+    }
+
+    .led-jewel {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #a5a5a5, #4d4d4d 70%, #262626);
+      border: 1px solid #0e0b09;
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.4);
+      transition: all 0.2s ease;
+    }
+
+    .led-jewel.ready {
+      background: radial-gradient(circle at 35% 30%, #bbf7d0, var(--led-green) 55%, #15803d);
+      box-shadow: 0 0 8px rgba(74, 222, 128, 0.85), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+    }
+
+    .led-jewel.busy {
+      background: radial-gradient(circle at 35% 30%, #fef08a, var(--led-amber) 55%, #b45309);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.9), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+      animation: pulseLed 1s infinite alternate;
+    }
+
+    .led-jewel.error {
+      background: radial-gradient(circle at 35% 30%, #fecaca, var(--led-red) 55%, #b91c1c);
+      box-shadow: 0 0 8px rgba(248, 113, 113, 0.85), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+    }
+
+    @keyframes pulseLed {
+      from { opacity: 0.65; }
+      to { opacity: 1; }
+    }
+
+    .control-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Recessed key slot */
+    .key-slot {
+      display: flex;
+      align-items: center;
+      background: #1a1410;
+      border: 1px solid #0e0a08;
+      border-radius: 7px;
+      padding: 4px 8px 4px 10px;
+      box-shadow:
+        inset 0 2px 5px rgba(0, 0, 0, 0.85),
+        0 1px 0 rgba(255, 240, 215, 0.1);
+      gap: 6px;
+    }
+
+    .key-slot label {
+      color: #c9b597;
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .key-slot input {
+      width: 175px;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #f4ebd8;
+      font-size: 0.82rem;
+      padding: 4px 2px;
+    }
+
+    .key-slot input::placeholder {
+      color: #796856;
+    }
+
+    /* Tactile physical buttons */
+    .btn-tactile {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      border-radius: 7px;
+      font-weight: 600;
+      font-size: 0.84rem;
+      padding: 9px 15px;
+      transition: transform 0.07s ease, box-shadow 0.07s ease, filter 0.15s ease;
+      user-select: none;
+      text-decoration: none;
+    }
+
+    .btn-metal {
+      color: #26221e;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+      background: linear-gradient(180deg, #f3f1ec 0%, #d4cfc5 55%, #b5afa2 100%);
+      border: 1px solid #5d574c;
+      box-shadow:
+        0 3px 0 #6e675c,
+        0 5px 10px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .btn-metal:hover:not(:disabled) {
+      filter: brightness(1.04);
+    }
+
+    .btn-metal:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow:
+        0 1px 0 #6e675c,
+        0 2px 4px rgba(0, 0, 0, 0.4),
+        inset 0 1px 2px rgba(0, 0, 0, 0.18);
+    }
+
+    .btn-brass {
+      color: #281904;
+      text-shadow: 0 1px 0 rgba(255, 240, 190, 0.65);
+      background: linear-gradient(180deg, #f5df9c 0%, #d9aa4b 55%, #b78529 100%);
+      border: 1px solid #6b4c11;
+      box-shadow:
+        0 3px 0 #6b4c11,
+        0 5px 10px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 250, 224, 0.8);
+    }
+
+    .btn-brass:hover:not(:disabled) {
+      filter: brightness(1.05);
+    }
+
+    .btn-brass:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow:
+        0 1px 0 #6b4c11,
+        0 2px 4px rgba(0, 0, 0, 0.4),
+        inset 0 1px 2px rgba(85, 58, 8, 0.25);
+    }
+
+    .btn-small {
+      padding: 5px 9px;
+      font-size: 0.75rem;
+      box-shadow:
+        0 2px 0 #5f594e,
+        0 3px 6px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    .btn-tactile:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Main 2-column workspace: Filing Drawer + Legal Pad */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Left Panel: Filing Cabinet Drawer */
+    .filing-drawer {
+      background: linear-gradient(180deg, #3b3028 0%, #2a211b 100%);
+      border: 1px solid #17110d;
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow:
+        inset 0 3px 10px rgba(0, 0, 0, 0.55),
+        0 1px 0 rgba(255, 240, 215, 0.12);
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(226, 198, 152, 0.15);
+    }
+
+    .drawer-title {
+      color: #e9d9bd;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+    }
+
+    .counter-badge {
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #17120e;
+      border: 1px solid #0b0806;
+      color: var(--brass-light);
+      font-size: 0.75rem;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+
+    .file-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 460px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .manila-tab {
+      position: relative;
+      text-align: left;
+      cursor: pointer;
+      width: 100%;
+      padding: 10px 12px 10px 14px;
+      border-radius: 6px;
+      border: 1px solid #9e7e3e;
+      background: linear-gradient(180deg, var(--manila-top) 0%, var(--manila-bot) 100%);
+      color: #2b2012;
+      box-shadow:
+        0 2px 0 #8a6c31,
+        0 4px 8px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 252, 232, 0.75);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .manila-tab::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 5px;
+      border-radius: 5px 0 0 5px;
+      background: #b58833;
+    }
+
+    .manila-tab:hover {
+      transform: translateY(-1px);
+    }
+
+    .manila-tab.active {
+      background: linear-gradient(180deg, #fff3c7 0%, #f1d17f 100%);
+      border-color: #6a4d11;
+      box-shadow:
+        0 1px 0 #6a4d11,
+        0 0 0 2px rgba(240, 213, 140, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .manila-name {
+      display: block;
+      font-weight: 700;
+      font-size: 0.84rem;
+      word-break: break-word;
+    }
+
+    .manila-meta {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 4px;
+      font-size: 0.72rem;
+      color: #5e4b2b;
+    }
+
+    .drawer-empty {
+      padding: 16px 12px;
+      border-radius: 6px;
+      background: rgba(20, 15, 12, 0.55);
+      border: 1px dashed rgba(212, 180, 130, 0.25);
+      color: #bfa98b;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      text-align: center;
+    }
+
+    /* Right Panel: Stacked Cream Legal Pad */
+    .paper-desk {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .paper-pad {
+      position: relative;
+      border-radius: 8px;
+      padding: 22px 24px 20px 36px;
+      border: 1px solid #bdae8c;
+      background-color: var(--paper-cream);
+      background-image:
+        linear-gradient(90deg, transparent 25px, rgba(186, 82, 72, 0.28) 25px, rgba(186, 82, 72, 0.28) 27px, transparent 27px),
+        repeating-linear-gradient(
+          180deg,
+          transparent 0px,
+          transparent 27px,
+          rgba(128, 158, 184, 0.22) 27px,
+          rgba(128, 158, 184, 0.22) 28px
+        );
+      box-shadow:
+        0 1px 0 #d9ceb3,
+        0 4px 0 -1px #ebe1c8,
+        0 5px 0 -1px #b5a684,
+        0 8px 0 -2px #e3d8bc,
+        0 9px 0 -2px #ab9b78,
+        0 16px 30px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    /* Brass binder clip accent on top of pad */
+    .binder-clip {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 78px;
+      height: 18px;
+      border-radius: 6px 6px 3px 3px;
+      background: linear-gradient(180deg, #56524c 0%, #2b2824 60%, #1a1815 100%);
+      border: 1px solid #100e0c;
+      box-shadow:
+        0 3px 6px rgba(0, 0, 0, 0.5),
+        inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .binder-clip::after {
+      content: "";
+      position: absolute;
+      top: -7px;
+      left: 18px;
+      right: 18px;
+      height: 8px;
+      border: 2px solid #d7d2c7;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+    }
+
+    .pad-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 12px;
+      font-size: 0.95rem;
+      color: var(--ink-muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .query-input {
+      width: 100%;
+      min-height: 78px;
+      resize: vertical;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid #bcae90;
+      background: rgba(255, 253, 247, 0.86);
+      color: var(--ink-dark);
+      font-family: inherit;
+      font-size: 1rem;
+      line-height: 1.5;
+      box-shadow:
+        inset 0 2px 5px rgba(84, 67, 41, 0.16),
+        0 1px 0 rgba(255, 255, 255, 0.85);
+      outline: none;
+    }
+
+    .query-input:focus {
+      border-color: #9e7424;
+      box-shadow:
+        inset 0 2px 5px rgba(84, 67, 41, 0.16),
+        0 0 0 3px rgba(197, 155, 67, 0.25);
+    }
+
+    .filter-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 10px;
+      margin-top: 12px;
+      align-items: end;
+    }
+
+    @media (max-width: 640px) {
+      .filter-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .stamped-field label {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+
+    .stamped-field input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 5px;
+      border: 1px solid #bcae90;
+      background: rgba(255, 253, 247, 0.9);
+      color: var(--ink-dark);
+      font-size: 0.84rem;
+      box-shadow: inset 0 2px 4px rgba(84, 67, 41, 0.15);
+      outline: none;
+    }
+
+    .stamped-field input:focus {
+      border-color: #9e7424;
+    }
+
+    /* Sync / Error stamped slip */
+    .slip-banner {
+      display: none;
+      padding: 12px 16px;
+      border-radius: 6px;
+      background: linear-gradient(180deg, #fffaf0 0%, #f5ebd4 100%);
+      border: 1px solid #b9a780;
+      box-shadow:
+        0 6px 14px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+
+    .slip-banner.visible {
+      display: block;
+    }
+
+    .slip-banner.error {
+      background: linear-gradient(180deg, #fff3f1 0%, #f7dcd8 100%);
+      border-color: #c27870;
+      color: #6b1d17;
+    }
+
+    .slip-title {
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 0.78rem;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sync-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .sync-pill {
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: #ece0c4;
+      border: 1px solid #c0ae85;
+      font-size: 0.76rem;
+      color: #3b2f1d;
+    }
+
+    /* Answer Index Cards */
+    .cards-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .index-card {
+      position: relative;
+      border-radius: 7px;
+      padding: 16px 20px;
+      background: linear-gradient(180deg, #fffdf7 0%, #f5eedc 100%);
+      border: 1px solid #bfb08e;
+      box-shadow:
+        0 10px 22px rgba(0, 0, 0, 0.42),
+        0 2px 0 #d4c5a3,
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    .index-card::before {
+      content: "";
+      display: block;
+      height: 3px;
+      margin: -4px 0 12px;
+      border-top: 2px solid rgba(156, 59, 50, 0.45);
+      border-bottom: 1px solid rgba(90, 125, 160, 0.3);
+    }
+
+    .card-question {
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: #382b1e;
+      margin-bottom: 10px;
+    }
+
+    .card-answer {
+      white-space: pre-wrap;
+      line-height: 1.58;
+      font-size: 0.96rem;
+      color: var(--ink-dark);
+    }
+
+    .card-sources {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px dashed #cbbd9c;
+    }
+
+    .source-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      font-weight: 700;
+      margin-right: 4px;
+    }
+
+    .source-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, var(--manila-top), var(--manila-bot));
+      border: 1px solid #9f8141;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+      color: #2f2310;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .source-tag:hover {
+      filter: brightness(1.04);
+    }
+  </style>
+</head>
+<body>
+  <div class="desk-wrapper">
+    <div class="leather-console">
+      <span class="rivet tl"></span>
+      <span class="rivet tr"></span>
+      <span class="rivet bl"></span>
+      <span class="rivet br"></span>
+
+      <header class="control-bar ui-sans">
+        <div class="brand-plate">
+          <div class="brass-plaque">
+            <h1>Drive RAG</h1>
+          </div>
+          <div class="led-housing">
+            <span id="statusLed" class="led-jewel"></span>
+            <span id="statusText">Enter API key</span>
+          </div>
+        </div>
+
+        <div class="control-actions">
+          <div class="key-slot">
+            <label for="apiKeyInput">API Key</label>
+            <input id="apiKeyInput" class="mono" type="password" placeholder="Paste bearer key..." autocomplete="off" />
+            <button id="toggleKeyBtn" type="button" class="btn-tactile btn-metal btn-small" title="Show or hide key">Show</button>
+          </div>
+
+          <button id="syncBtn" type="button" class="btn-tactile btn-brass">
+            <span>&#8635;</span> Sync Drive
+          </button>
+
+          <a href="/docs" class="btn-tactile btn-metal" title="Open FastAPI Swagger UI">API Docs &#8599;</a>
+        </div>
+      </header>
+
+      <div class="workspace-grid">
+        <aside class="filing-drawer ui-sans">
+          <div class="drawer-header">
+            <span class="drawer-title">Filing Cabinet</span>
+            <span id="docCount" class="counter-badge mono">0 docs</span>
+          </div>
+          <div id="fileList" class="file-stack">
+            <div class="drawer-empty">
+              Enter your API key above to inspect indexed files, or press <strong>Sync Drive</strong> to load documents.
+            </div>
+          </div>
+        </aside>
+
+        <main class="paper-desk">
+          <section class="paper-pad">
+            <div class="binder-clip" aria-hidden="true"></div>
+            <div class="pad-heading ui-sans">
+              <span>Document Inquiry</span>
+              <button id="clearFiltersBtn" type="button" class="btn-tactile btn-metal btn-small" style="display:none;">Clear Filters</button>
+            </div>
+
+            <form id="askForm">
+              <textarea
+                id="queryInput"
+                class="query-input"
+                placeholder="Ask a question grounded in your indexed documents... (Ctrl/Cmd + Enter to send)"
+                required
+              ></textarea>
+
+              <div class="filter-row ui-sans">
+                <div class="stamped-field">
+                  <label for="fileFilter">File Filter (optional)</label>
+                  <input id="fileFilter" type="text" placeholder="e.g. Refund_Policy.pdf" />
+                </div>
+                <div class="stamped-field">
+                  <label for="folderFilter">Folder Filter (optional)</label>
+                  <input id="folderFilter" type="text" placeholder="e.g. Policies" />
+                </div>
+                <button id="askBtn" type="submit" class="btn-tactile btn-brass">Ask Question</button>
+              </div>
+            </form>
+          </section>
+
+          <div id="slipBanner" class="slip-banner ui-sans" role="status" aria-live="polite"></div>
+
+          <section id="cardsFeed" class="cards-feed"></section>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "drive_rag_api_key";
+
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const toggleKeyBtn = document.getElementById("toggleKeyBtn");
+    const syncBtn = document.getElementById("syncBtn");
+    const askForm = document.getElementById("askForm");
+    const askBtn = document.getElementById("askBtn");
+    const queryInput = document.getElementById("queryInput");
+    const fileFilter = document.getElementById("fileFilter");
+    const folderFilter = document.getElementById("folderFilter");
+    const clearFiltersBtn = document.getElementById("clearFiltersBtn");
+    const fileList = document.getElementById("fileList");
+    const docCount = document.getElementById("docCount");
+    const statusLed = document.getElementById("statusLed");
+    const statusText = document.getElementById("statusText");
+    const slipBanner = document.getElementById("slipBanner");
+    const cardsFeed = document.getElementById("cardsFeed");
+
+    let indexedDocs = [];
+
+    function setStatus(state, message) {
+      statusLed.className = "led-jewel" + (state ? " " + state : "");
+      statusText.textContent = message;
+    }
+
+    function showSlip(title, bodyNodes, isError = false) {
+      slipBanner.className = "slip-banner ui-sans visible" + (isError ? " error" : "");
+      slipBanner.textContent = "";
+
+      const titleRow = document.createElement("div");
+      titleRow.className = "slip-title";
+      const label = document.createElement("span");
+      label.textContent = title;
+      const dismiss = document.createElement("button");
+      dismiss.type = "button";
+      dismiss.className = "btn-tactile btn-metal btn-small";
+      dismiss.textContent = "Dismiss";
+      dismiss.addEventListener("click", () => {
+        slipBanner.classList.remove("visible");
+      });
+      titleRow.appendChild(label);
+      titleRow.appendChild(dismiss);
+      slipBanner.appendChild(titleRow);
+
+      for (const node of bodyNodes) {
+        slipBanner.appendChild(node);
+      }
+    }
+
+    function getApiKey() {
+      return apiKeyInput.value.trim();
+    }
+
+    function authHeaders(extra = {}) {
+      const key = getApiKey();
+      const headers = { ...extra };
+      if (key) {
+        headers["Authorization"] = "Bearer " + key;
+      }
+      return headers;
+    }
+
+    function updateFilterClearButton() {
+      const hasFilter = fileFilter.value.trim() !== "" || folderFilter.value.trim() !== "";
+      clearFiltersBtn.style.display = hasFilter ? "inline-flex" : "none";
+      renderDocuments();
+    }
+
+    function renderDocuments() {
+      docCount.textContent = `${indexedDocs.length} doc${indexedDocs.length === 1 ? "" : "s"}`;
+      fileList.textContent = "";
+
+      if (!getApiKey()) {
+        const empty = document.createElement("div");
+        empty.className = "drawer-empty";
+        empty.textContent = "Enter your API key above to load your indexed files.";
+        fileList.appendChild(empty);
+        return;
+      }
+
+      if (indexedDocs.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "drawer-empty";
+        empty.textContent = "Cabinet is empty. Click Sync Drive to index your folder.";
+        fileList.appendChild(empty);
+        return;
+      }
+
+      const activeFile = fileFilter.value.trim();
+      for (const doc of indexedDocs) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "manila-tab" + (activeFile === doc.file_name ? " active" : "");
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "manila-name";
+        nameEl.textContent = doc.file_name;
+
+        const metaEl = document.createElement("span");
+        metaEl.className = "manila-meta mono";
+
+        const folderEl = document.createElement("span");
+        folderEl.textContent = doc.folder || "(root)";
+
+        const chunksEl = document.createElement("span");
+        chunksEl.textContent = `${doc.chunks} chunk${doc.chunks === 1 ? "" : "s"}`;
+
+        metaEl.appendChild(folderEl);
+        metaEl.appendChild(chunksEl);
+        btn.appendChild(nameEl);
+        btn.appendChild(metaEl);
+
+        btn.addEventListener("click", () => {
+          if (fileFilter.value.trim() === doc.file_name) {
+            fileFilter.value = "";
+          } else {
+            fileFilter.value = doc.file_name;
+          }
+          updateFilterClearButton();
+        });
+
+        fileList.appendChild(btn);
+      }
+    }
+
+    async function loadDocuments() {
+      const key = getApiKey();
+      if (!key) {
+        indexedDocs = [];
+        setStatus("", "Enter API key");
+        renderDocuments();
+        return;
+      }
+
+      try {
+        const res = await fetch("/documents", { headers: authHeaders() });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          setStatus("error", res.status === 401 ? "Invalid API key" : `Error ${res.status}`);
+          indexedDocs = [];
+          renderDocuments();
+          if (res.status !== 401) {
+            const p = document.createElement("div");
+            p.textContent = err.detail || "Could not load document index.";
+            showSlip("Index Error", [p], true);
+          }
+          return;
+        }
+        const data = await res.json();
+        indexedDocs = data.documents || [];
+        setStatus("ready", `Ready (${indexedDocs.length} docs)`);
+        renderDocuments();
+      } catch (err) {
+        setStatus("error", "Server unreachable");
+      }
+    }
+
+    async function handleSync() {
+      if (!getApiKey()) {
+        const p = document.createElement("div");
+        p.textContent = "Please enter your API key in the top bar before syncing.";
+        showSlip("Missing API Key", [p], true);
+        apiKeyInput.focus();
+        return;
+      }
+
+      syncBtn.disabled = true;
+      setStatus("busy", "Syncing Drive...");
+
+      try {
+        const res = await fetch("/sync-drive", {
+          method: "POST",
+          headers: authHeaders()
+        });
+        const data = await res.json().catch(() => ({ detail: res.statusText }));
+
+        if (!res.ok) {
+          setStatus("error", `Sync error (${res.status})`);
+          const p = document.createElement("div");
+          p.textContent = data.detail || "Sync failed.";
+          showSlip("Sync Failed", [p], true);
+          return;
+        }
+
+        const summary = document.createElement("div");
+        summary.className = "sync-pills";
+        const buckets = ["added", "updated", "deleted", "unchanged", "skipped", "failed"];
+        for (const bucket of buckets) {
+          const count = (data[bucket] || []).length;
+          const pill = document.createElement("span");
+          pill.className = "sync-pill mono";
+          pill.textContent = `${bucket}: ${count}`;
+          summary.appendChild(pill);
+        }
+
+        const nodes = [summary];
+        if ((data.failed || []).length > 0) {
+          const failNote = document.createElement("div");
+          failNote.style.marginTop = "8px";
+          failNote.textContent = "Failed files: " + data.failed.map((f) => `${f.file} (${f.error})`).join("; ");
+          nodes.push(failNote);
+        }
+
+        showSlip("Sync Complete", nodes, false);
+        await loadDocuments();
+      } catch (err) {
+        setStatus("error", "Sync request failed");
+        const p = document.createElement("div");
+        p.textContent = String(err);
+        showSlip("Network Error", [p], true);
+      } finally {
+        syncBtn.disabled = false;
+      }
+    }
+
+    function appendAnswerCard(question, responseData) {
+      const card = document.createElement("article");
+      card.className = "index-card";
+
+      const qEl = document.createElement("div");
+      qEl.className = "card-question";
+      qEl.textContent = question;
+
+      const aEl = document.createElement("div");
+      aEl.className = "card-answer";
+      aEl.textContent = responseData.answer;
+
+      card.appendChild(qEl);
+      card.appendChild(aEl);
+
+      const sources = responseData.sources || [];
+      if (sources.length > 0) {
+        const srcRow = document.createElement("div");
+        srcRow.className = "card-sources ui-sans";
+        const label = document.createElement("span");
+        label.className = "source-label";
+        label.textContent = "Sources:";
+        srcRow.appendChild(label);
+
+        for (const src of sources) {
+          const tag = document.createElement("button");
+          tag.type = "button";
+          tag.className = "source-tag";
+          tag.textContent = src;
+          tag.title = "Filter future questions to this file";
+          tag.addEventListener("click", () => {
+            fileFilter.value = src;
+            updateFilterClearButton();
+          });
+          srcRow.appendChild(tag);
+        }
+        card.appendChild(srcRow);
+      }
+
+      cardsFeed.prepend(card);
+    }
+
+    async function handleAsk(event) {
+      event.preventDefault();
+      const query = queryInput.value.trim();
+      if (!query) return;
+
+      if (!getApiKey()) {
+        const p = document.createElement("div");
+        p.textContent = "Please enter your API key in the top bar before asking a question.";
+        showSlip("Missing API Key", [p], true);
+        apiKeyInput.focus();
+        return;
+      }
+
+      askBtn.disabled = true;
+      setStatus("busy", "Searching & answering...");
+
+      const payload = { query };
+      if (fileFilter.value.trim()) payload.file_name = fileFilter.value.trim();
+      if (folderFilter.value.trim()) payload.folder = folderFilter.value.trim();
+
+      try {
+        const res = await fetch("/ask", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({ detail: res.statusText }));
+
+        if (!res.ok) {
+          setStatus("error", `Error ${res.status}`);
+          const p = document.createElement("div");
+          p.textContent = data.detail || "Request failed.";
+          showSlip("Query Failed", [p], true);
+          return;
+        }
+
+        appendAnswerCard(query, data);
+        queryInput.value = "";
+        setStatus("ready", `Ready (${indexedDocs.length} docs)`);
+      } catch (err) {
+        setStatus("error", "Request failed");
+        const p = document.createElement("div");
+        p.textContent = String(err);
+        showSlip("Network Error", [p], true);
+      } finally {
+        askBtn.disabled = false;
+      }
+    }
+
+    toggleKeyBtn.addEventListener("click", () => {
+      const hidden = apiKeyInput.type === "password";
+      apiKeyInput.type = hidden ? "text" : "password";
+      toggleKeyBtn.textContent = hidden ? "Hide" : "Show";
+    });
+
+    let keyTimer = null;
+    apiKeyInput.addEventListener("input", () => {
+      localStorage.setItem(STORAGE_KEY, apiKeyInput.value);
+      clearTimeout(keyTimer);
+      keyTimer = setTimeout(loadDocuments, 300);
+    });
+
+    fileFilter.addEventListener("input", updateFilterClearButton);
+    folderFilter.addEventListener("input", updateFilterClearButton);
+    clearFiltersBtn.addEventListener("click", () => {
+      fileFilter.value = "";
+      folderFilter.value = "";
+      updateFilterClearButton();
+    });
+
+    queryInput.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        askForm.requestSubmit();
+      }
+    });
+
+    syncBtn.addEventListener("click", handleSync);
+    askForm.addEventListener("submit", handleAsk);
+
+    const savedKey = localStorage.getItem(STORAGE_KEY);
+    if (savedKey) {
+      apiKeyInput.value = savedKey;
+      loadDocuments();
+    } else {
+      renderDocuments();
+    }
+  </script>
+</body>
+</html>
